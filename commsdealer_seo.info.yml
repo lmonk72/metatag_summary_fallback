@@ -1,0 +1,7 @@
+name: 'Comms Dealer SEO'
+description: 'SEO enhancements for Comms Dealer news site'
+type: module
+core_version_requirement: '^10'
+dependencies:
+  - metatag
+  - node

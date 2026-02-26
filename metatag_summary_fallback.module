@@ -1,0 +1,57 @@
+<?php
+
+/**
+ * @file
+ * Metatag Summary Fallback module.
+ *
+ * Provides automatic fallback to trimmed body content for metatag description
+ * fields when node summary is empty. Ensures description metatags always have
+ * content without requiring editors to maintain separate summary fields.
+ */
+
+use Drupal\node\NodeInterface;
+
+/**
+ * Implements hook_metatags_alter().
+ *
+ * Provides fallback for description metatags: if the node has no summary,
+ * this hook substitutes the [node:summary] token with plain-text trimmed
+ * body content before the metatag module evaluates the token.
+ *
+ * This ensures description metatags are always populated when body content
+ * exists, even if editors haven't filled in a separate summary field.
+ */
+function metatag_summary_fallback_metatags_alter(array &$metatags, array $context) {
+  // Only process nodes.
+  if (!isset($context['entity']) || !$context['entity'] instanceof NodeInterface) {
+    return;
+  }
+
+  $node = $context['entity'];
+
+  // Only apply fallback if node has no summary but does have body content.
+  $has_summary = $node->hasField('body') && !empty($node->body->summary);
+  $has_body = $node->hasField('body') && !empty($node->body->value);
+
+  if (!$has_summary && $has_body) {
+    // Generate fallback: strip all HTML, decode entities, collapse whitespace.
+    $body_text = strip_tags($node->body->value);
+    $body_text = html_entity_decode($body_text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $body_text = preg_replace('/\s+/', ' ', $body_text);
+    $body_text = trim($body_text);
+
+    // Truncate to 160 characters (standard meta description length).
+    $fallback = strlen($body_text) > 160
+      ? substr($body_text, 0, 160) . '...'
+      : $body_text;
+
+    // Replace [node:summary] tokens with fallback value for description fields.
+    // This runs before metatag evaluates tokens, so it works even if summary is empty.
+    $description_keys = ['description', 'og_description', 'twitter_cards_description'];
+    foreach ($description_keys as $key) {
+      if (isset($metatags[$key]) && $metatags[$key] === '[node:summary]') {
+        $metatags[$key] = $fallback;
+      }
+    }
+  }
+}

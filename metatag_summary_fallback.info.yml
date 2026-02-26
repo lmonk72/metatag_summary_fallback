@@ -1,0 +1,7 @@
+name: 'Metatag Summary Fallback'
+description: 'Fallback metatag descriptions to trimmed body content when node summary is empty'
+type: module
+core_version_requirement: '^10'
+dependencies:
+  - metatag
+  - node

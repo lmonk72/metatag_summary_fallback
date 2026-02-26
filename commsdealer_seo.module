@@ -1,0 +1,47 @@
+<?php
+
+/**
+ * @file
+ * SEO enhancements for Comms Dealer.
+ */
+
+use Drupal\node\NodeInterface;
+
+/**
+ * Implements hook_metatags_alter().
+ *
+ * Provides fallback description: if the node has no summary, substitute
+ * the token with plain-text trimmed body content before metatag evaluates it.
+ */
+function commsdealer_seo_metatags_alter(array &$metatags, array $context) {
+  // Only process nodes.
+  if (!isset($context['entity']) || !$context['entity'] instanceof NodeInterface) {
+    return;
+  }
+
+  $node = $context['entity'];
+
+  // Only fall back if node has no summary but does have body content.
+  $has_summary = $node->hasField('body') && !empty($node->body->summary);
+  $has_body = $node->hasField('body') && !empty($node->body->value);
+
+  if (!$has_summary && $has_body) {
+    // Strip all HTML, decode entities, collapse whitespace, trim to 160 chars.
+    $body_text = strip_tags($node->body->value);
+    $body_text = html_entity_decode($body_text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $body_text = preg_replace('/\s+/', ' ', $body_text);
+    $body_text = trim($body_text);
+
+    $fallback = strlen($body_text) > 160
+      ? substr($body_text, 0, 160) . '...'
+      : $body_text;
+
+    // Replace [node:summary] token with fallback value before metatag evaluates it.
+    $description_keys = ['description', 'og_description', 'twitter_cards_description'];
+    foreach ($description_keys as $key) {
+      if (isset($metatags[$key]) && $metatags[$key] === '[node:summary]') {
+        $metatags[$key] = $fallback;
+      }
+    }
+  }
+}
